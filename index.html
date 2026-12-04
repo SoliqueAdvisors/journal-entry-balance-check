@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Journal entry balance check</title>
+<meta name="description" content="Check a draft journal entry by comparing its debit and credit totals to the cent.">
+<style>
+  :root { color-scheme: light; font-family: system-ui, sans-serif; color: #172638; background: #f1f4f6; }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  main { max-width: 47rem; margin: 0 auto; padding: clamp(1.2rem, 5vw, 3.5rem); }
+  h1 { font-size: clamp(2rem, 5vw, 3rem); line-height: 1.07; margin: 0; }
+  p, li { line-height: 1.55; }
+  .entry { background: white; border: 1px solid #d3dce2; border-radius: .6rem; padding: 1.25rem; }
+  .values { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: 1rem; }
+  label { display: block; font-weight: 650; margin-bottom: .35rem; }
+  textarea { width: 100%; resize: vertical; border: 1px solid #788a9a; border-radius: .3rem; padding: .6rem; font: 1rem ui-monospace, monospace; }
+  button { margin-top: .9rem; border: 0; border-radius: .3rem; background: #164f40; color: white; font: inherit; font-weight: 650; padding: .6rem .9rem; cursor: pointer; }
+  output { display: block; min-height: 1.6rem; margin-top: 1rem; line-height: 1.55; }
+  a { color: #164f40; text-underline-offset: .17em; }
+  :focus-visible { outline: 3px solid #ad5107; outline-offset: 3px; }
+  ol { padding-left: 1.3rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Journal entry balance check</h1>
+  <p>Compare the debit and credit totals on a draft entry before posting it. The numbers below show an invoice paid partly from cash and partly on account.</p>
+  <form class="entry" id="entry">
+    <p id="format">Enter positive amounts in one currency, one per line, using a decimal point and up to two decimal places.</p>
+    <div class="values">
+      <div>
+        <label for="debits">Debit amounts</label>
+        <textarea id="debits" name="debits" rows="4" spellcheck="false" aria-describedby="format" required>12500.50</textarea>
+      </div>
+      <div>
+        <label for="credits">Credit amounts</label>
+        <textarea id="credits" name="credits" rows="4" spellcheck="false" aria-describedby="format" required>5000.00
+7500.50</textarea>
+      </div>
+    </div>
+    <button type="submit">Check balance</button>
+    <output id="result" for="debits credits" aria-live="polite"></output>
+  </form>
+  <h2>Before you post</h2>
+  <ol>
+    <li>Match the journal reference and date to the invoice, payment, or approval.</li>
+    <li>Check that the ledger accounts, currency, and posting period match the source records.</li>
+    <li>Attach the backup and record who prepared and reviewed the entry.</li>
+  </ol>
+  <p><a href="https://soliqueadvisors.com/">Solique Advisors</a> · <a href="https://soliqueadvisors.com/services/strategic-finance">Strategic Finance</a></p>
+</main>
+<script>
+  function totalCents(value, label) {
+    const amounts = value.split('\n').map(line => line.trim()).filter(Boolean);
+    if (amounts.length === 0) throw new Error('Enter at least one ' + label + ' amount.');
+    return amounts.reduce((total, amount, index) => {
+      const parts = /^(\d{1,12})(?:\.(\d{1,2}))?$/.exec(amount);
+      if (!parts) throw new Error('Check ' + label + ' amount ' + (index + 1) + '. Use a number such as 12500.50.');
+      return total + 100n * BigInt(parts[1]) + BigInt((parts[2] || '').padEnd(2, '0'));
+    }, 0n);
+  }
+
+  function formatCents(amount) {
+    return (amount / 100n).toLocaleString('en-IN') + '.' + (amount % 100n).toString().padStart(2, '0');
+  }
+
+  function checkEntry(debitValues, creditValues) {
+    const debit = totalCents(debitValues, 'debit');
+    const credit = totalCents(creditValues, 'credit');
+    const difference = debit - credit;
+    const totals = 'Debits ' + formatCents(debit) + ' · Credits ' + formatCents(credit) + '. ';
+    if (difference === 0n) return totals + 'The entry balances.';
+    const side = difference > 0n ? 'Debits' : 'Credits';
+    const gap = difference > 0n ? difference : -difference;
+    return totals + side + ' exceed the other side by ' + formatCents(gap) + '.';
+  }
+
+  const form = document.getElementById('entry');
+  const result = document.getElementById('result');
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    try {
+      result.textContent = checkEntry(form.elements.debits.value, form.elements.credits.value);
+    } catch (error) {
+      result.textContent = error.message;
+    }
+  });
+</script>
+</body>
+</html>
